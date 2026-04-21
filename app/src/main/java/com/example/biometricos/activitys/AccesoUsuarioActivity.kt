@@ -110,7 +110,7 @@ fun LoginActivity(onAutenticacionExitosa: () -> Unit) {
                     modifier = Modifier.padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Ícono de huella
+                    
                     Box(
                         modifier = Modifier
                             .size(80.dp)
