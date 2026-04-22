@@ -25,36 +25,39 @@ import com.example.biometricos.ui.theme.NaranjaFuego
 import com.example.biometricos.ui.theme.TextoSecundario
 import kotlinx.coroutines.launch
 
-data class DrawerItem(
-    val label: String,
-    val icon: ImageVector,
-    val index: Int
+// Clase renombrada para diferenciar el código
+data class SeccionNavegacion(
+    val titulo: String,
+    val icono: ImageVector,
+    val id: Int
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeActivity() {
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    var pantallaActual by remember { mutableStateOf(0) }
-    var recargarBitacora by remember { mutableStateOf(0) }
+fun DashboardPrincipal() {
+    val estadoDrawer = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val hilosEjecucion = rememberCoroutineScope()
 
-    val items = listOf(
-        DrawerItem("Mis Entrenamientos", Icons.Default.List, 0),
-        DrawerItem("Registrar Sesión", Icons.Default.Mic, 1),
-        DrawerItem("Estadísticas", Icons.Default.BarChart, 2),
+    // Variables con nombres nuevos
+    var indiceSeccion by remember { mutableStateOf(0) }
+    var triggerActualizacion by remember { mutableStateOf(0) }
+
+    val opcionesMenu = listOf(
+        SeccionNavegacion("Mis Entrenamientos", Icons.Default.List, 0),
+        SeccionNavegacion("Registrar Sesión", Icons.Default.Mic, 1),
+        SeccionNavegacion("Estadísticas", Icons.Default.BarChart, 2),
     )
 
-    val tituloActual = items.find { it.index == pantallaActual }?.label ?: "AtletaTrack"
+    val encabezadoBarra = opcionesMenu.find { it.id == indiceSeccion }?.titulo ?: "AtletaTrack"
 
     ModalNavigationDrawer(
-        drawerState = drawerState,
+        drawerState = estadoDrawer,
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = FondoCard,
                 modifier = Modifier.width(280.dp)
             ) {
-                // Header del drawer
+                // Header del Menú Lateral
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -80,7 +83,7 @@ fun HomeActivity() {
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Tu rendimiento, tu historia",
+                            text = "Análisis de rendimiento",
                             fontSize = 12.sp,
                             color = Color.White.copy(alpha = 0.8f)
                         )
@@ -89,45 +92,44 @@ fun HomeActivity() {
 
                 Spacer(Modifier.height(16.dp))
 
-                // Items del menú
-                items.forEach { item ->
-                    val seleccionado = pantallaActual == item.index
+                // Generación de ítems del menú
+                opcionesMenu.forEach { opcion ->
+                    val esSeleccionado = indiceSeccion == opcion.id
                     NavigationDrawerItem(
                         icon = {
                             Icon(
-                                imageVector = item.icon,
+                                imageVector = opcion.icono,
                                 contentDescription = null,
-                                tint = if (seleccionado) NaranjaFuego else TextoSecundario
+                                tint = if (esSeleccionado) NaranjaFuego else TextoSecundario
                             )
                         },
                         label = {
                             Text(
-                                text = item.label,
-                                fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Normal,
-                                color = if (seleccionado) NaranjaFuego else TextoSecundario
+                                text = opcion.titulo,
+                                fontWeight = if (esSeleccionado) FontWeight.ExtraBold else FontWeight.Normal,
+                                color = if (esSeleccionado) NaranjaFuego else TextoSecundario
                             )
                         },
-                        selected = seleccionado,
+                        selected = esSeleccionado,
                         onClick = {
-                            pantallaActual = item.index
-                            scope.launch { drawerState.close() }
+                            indiceSeccion = opcion.id
+                            hilosEjecucion.launch { estadoDrawer.close() }
                         },
                         colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = NaranjaFuego.copy(alpha = 0.12f),
+                            selectedContainerColor = NaranjaFuego.copy(alpha = 0.15f),
                             unselectedContainerColor = Color.Transparent
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
 
                 Spacer(Modifier.weight(1f))
 
-                // Versión en el fondo del drawer
                 Text(
-                    text = "v1.0 · Examen Parcial 2",
+                    text = "App v1.0 · AtletaTrack System",
                     fontSize = 11.sp,
-                    color = TextoSecundario.copy(alpha = 0.5f),
+                    color = TextoSecundario.copy(alpha = 0.4f),
                     modifier = Modifier.padding(24.dp)
                 )
             }
@@ -138,17 +140,16 @@ fun HomeActivity() {
                 TopAppBar(
                     title = {
                         Text(
-                            text = tituloActual,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = Color.White
+                            text = encabezadoBarra,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 19.sp
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                        IconButton(onClick = { hilosEjecucion.launch { estadoDrawer.open() } }) {
                             Icon(
                                 imageVector = Icons.Default.Menu,
-                                contentDescription = "Abrir menú",
+                                contentDescription = null,
                                 tint = NaranjaFuego
                             )
                         }
@@ -160,19 +161,20 @@ fun HomeActivity() {
                 )
             },
             containerColor = FondoOscuro
-        ) { innerPadding ->
+        ) { recubrimiento ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(recubrimiento)
             ) {
-                when (pantallaActual) {
-                    0 -> BitacoraListActivity(recargar = recargarBitacora)
-                    1 -> VoiceEntryActivity(onEntradaGuardada = {
-                        recargarBitacora++
-                        pantallaActual = 0
+                // AQUÍ ESTÁN LOS CAMBIOS CLAVE DE LOS NOMBRES NUEVOS
+                when (indiceSeccion) {
+                    0 -> RegistrosSemanalesView(recargar = triggerActualizacion)
+                    1 -> ComandosVozCapture(onRegistroFinalizado = {
+                        triggerActualizacion++
+                        indiceSeccion = 0
                     })
-                    2 -> GraficaActivity()
+                    2 -> AnalyticsStatsScreen()
                 }
             }
         }

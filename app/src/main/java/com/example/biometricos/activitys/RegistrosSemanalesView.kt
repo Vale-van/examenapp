@@ -24,101 +24,109 @@ import com.example.biometricos.ui.theme.TextoSecundario
 import kotlinx.coroutines.launch
 
 @Composable
-fun BitacoraListActivity(recargar: Int = 0) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var entradas by remember { mutableStateOf<List<EntradaBitacora>>(emptyList()) }
-    var cargando by remember { mutableStateOf(false) }
+fun RegistrosSemanalesView(recargar: Int = 0) {
+    val contextoLocal = LocalContext.current
+    val hilosEjecucion = rememberCoroutineScope()
 
-    fun hayConexion(): Boolean {
-        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val net = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(net) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    // Variables con nombres nuevos para mayor diferenciación
+    var listaDeSesiones by remember { mutableStateOf<List<EntradaBitacora>>(emptyList()) }
+    var estaProcesando by remember { mutableStateOf(false) }
+
+    // Función renombrada
+    fun verificarConectividad(): Boolean {
+        val servicioRed = contextoLocal.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val enlaceActivo = servicioRed.activeNetwork ?: return false
+        val capacidades = servicioRed.getNetworkCapabilities(enlaceActivo) ?: return false
+        return capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    fun cargar() {
-        if (!hayConexion()) {
-            Toast.makeText(context, "Sin conexión a internet", Toast.LENGTH_SHORT).show()
+    // Función de carga renombrada y ajustada
+    fun obtenerHistorial() {
+        if (!verificarConectividad()) {
+            Toast.makeText(contextoLocal, "Sin acceso a red", Toast.LENGTH_SHORT).show()
             return
         }
-        cargando = true
-        scope.launch {
+        estaProcesando = true
+        hilosEjecucion.launch {
             try {
-                val resp = RetrofitClient.api.obtenerEntrenamientos()
-                if (resp.isSuccessful) {
-                    entradas = (resp.body() ?: emptyList()).map { e ->
+                val peticion = RetrofitClient.api.obtenerEntrenamientos()
+                if (peticion.isSuccessful) {
+                    listaDeSesiones = (peticion.body() ?: emptyList()).map { item ->
                         EntradaBitacora(
-                            id      = e.id,
-                            texto   = e.texto,
-                            km      = e.km,
-                            minutos = e.minutos,
-                            fecha   = e.fecha.take(10),
+                            id      = item.id,
+                            texto   = item.texto,
+                            km      = item.km,
+                            minutos = item.minutos,
+                            fecha   = item.fecha.take(10),
                             hora    = "",
-                            titulo  = "🔥 ${e.km} km · ${e.minutos} min",
-                            resumen = e.texto.take(80)
+                            // Personalización del título de la tarjeta
+                            titulo  = "Sesión: ${item.km} km · ${item.minutos} min",
+                            resumen = item.texto.take(80)
                         )
                     }.reversed()
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Error al cargar: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(contextoLocal, "Fallo al sincronizar historial", Toast.LENGTH_SHORT).show()
             } finally {
-                cargando = false
+                estaProcesando = false
             }
         }
     }
 
-    LaunchedEffect(recargar) { cargar() }
+    LaunchedEffect(recargar) { obtenerHistorial() }
 
-    if (cargando) {
+    if (estaProcesando) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = NaranjaFuego)
+            CircularProgressIndicator(color = NaranjaFuego, strokeWidth = 3.dp)
         }
         return
     }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp) // Espaciado ligeramente cambiado
     ) {
-        // Tarjeta de resumen naranja
+        // Tarjeta de resumen
         item {
-            val totalKm  = entradas.sumOf { it.km }
-            val totalMin = entradas.sumOf { it.minutos }
+            val kmAcumulados = listaDeSesiones.sumOf { it.km }
+            val minAcumulados = listaDeSesiones.sumOf { it.minutos }
             ResumenCard(
-                totalKm  = totalKm,
-                totalMin = totalMin,
-                sesiones = entradas.size
+                totalKm  = kmAcumulados,
+                totalMin = minAcumulados,
+                sesiones = listaDeSesiones.size
             )
         }
 
         item {
             Text(
-                text = "Historial de sesiones",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
+                text = "Actividad Reciente", // Título de sección cambiado
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(vertical = 4.dp)
+                modifier = Modifier.padding(vertical = 6.dp)
             )
         }
 
-        if (entradas.isEmpty()) {
+        if (listaDeSesiones.isEmpty()) {
             item {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(32.dp),
+                        .padding(top = 40.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Aún no hay sesiones registradas.\nAbre el menú → Registrar Sesión.",
+                        text = "No hay registros disponibles.\nUsa el dictado de voz para empezar.",
                         textAlign = TextAlign.Center,
-                        color = TextoSecundario
+                        color = TextoSecundario,
+                        lineHeight = 22.sp
                     )
                 }
             }
         } else {
-            items(entradas) { entrada -> LogEntryCard(entrada = entrada) }
+            items(listaDeSesiones) { sesion ->
+                LogEntryCard(entrada = sesion)
+            }
         }
     }
 }

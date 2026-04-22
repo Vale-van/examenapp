@@ -11,8 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
-import com.example.biometricos.activitys.HomeActivity
-import com.example.biometricos.activitys.LoginActivity
+import com.example.biometricos.activitys.AccesoUsuarioActivity
+import com.example.biometricos.activitys.DashboardPrincipal
+
 import com.example.biometricos.ui.theme.BiometricosTheme
 
 class MainActivity : FragmentActivity() {
@@ -27,9 +28,9 @@ class MainActivity : FragmentActivity() {
                     var estaAutenticado by remember { mutableStateOf(false) }
 
                     if (estaAutenticado){
-                        HomeActivity()
+                        DashboardPrincipal()
                     }else{
-                        LoginActivity(
+                        AccesoUsuarioActivity(
                             onAutenticacionExitosa = { estaAutenticado = true }
                         )
                     }

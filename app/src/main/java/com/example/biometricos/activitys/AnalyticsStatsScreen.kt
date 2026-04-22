@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -27,231 +26,181 @@ import com.example.biometricos.ui.theme.FondoCard
 import com.example.biometricos.ui.theme.FondoOscuro
 import com.example.biometricos.ui.theme.NaranjaFuego
 import com.example.biometricos.ui.theme.TextoSecundario
-import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.components.XAxis
 import com.github.mikephil.charting.data.*
 import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import kotlinx.coroutines.launch
 
 @Composable
-fun GraficaActivity() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+fun AnalyticsStatsScreen() {
+    val contexto = LocalContext.current
+    val cicloCorrutina = rememberCoroutineScope()
 
-    var entrenamientos by remember { mutableStateOf<List<EntrenamientoResponse>>(emptyList()) }
-    var cargando by remember { mutableStateOf(false) }
-    var modoGrafica by remember { mutableStateOf("km") }
+    // Nombres de variables cambiados
+    var listaEntrenamientos by remember { mutableStateOf<List<EntrenamientoResponse>>(emptyList()) }
+    var busquedaActiva by remember { mutableStateOf(false) }
+    var metricaFiltro by remember { mutableStateOf("km") }
 
-    val colorNaranja  = NaranjaFuego.toArgb()
-    val colorAmarillo = AcentoAmarillo.toArgb()
-    val colorTexto    = Color.White.toArgb()
+    val hexNaranja = NaranjaFuego.toArgb()
+    val hexAmarillo = AcentoAmarillo.toArgb()
+    val hexBlanco = Color.White.toArgb()
 
-    fun hayConexion(): Boolean {
-        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val net = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(net) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    // Función interna renombrada
+    fun checarEstadoRed(): Boolean {
+        val servicio = contexto.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val linkActivo = servicio.activeNetwork ?: return false
+        val specs = servicio.getNetworkCapabilities(linkActivo) ?: return false
+        return specs.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    fun cargarDatos() {
-        if (!hayConexion()) {
-            Toast.makeText(context, "Sin conexión a internet", Toast.LENGTH_LONG).show()
+    // Función interna renombrada
+    fun sincronizarConServidor() {
+        if (!checarEstadoRed()) {
+            Toast.makeText(contexto, "Sin acceso a internet", Toast.LENGTH_SHORT).show()
             return
         }
-        cargando = true
-        scope.launch {
+        busquedaActiva = true
+        cicloCorrutina.launch {
             try {
-                val resp = RetrofitClient.api.obtenerEntrenamientos()
-                if (resp.isSuccessful) {
-                    entrenamientos = resp.body() ?: emptyList()
-                } else {
-                    Toast.makeText(context, "Error: ${resp.code()}", Toast.LENGTH_SHORT).show()
+                val peticion = RetrofitClient.api.obtenerEntrenamientos()
+                if (peticion.isSuccessful) {
+                    listaEntrenamientos = peticion.body() ?: emptyList()
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Error de conexión: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(contexto, "Fallo de conexión", Toast.LENGTH_SHORT).show()
             } finally {
-                cargando = false
+                busquedaActiva = false
             }
         }
     }
 
-    LaunchedEffect(Unit) { cargarDatos() }
+    LaunchedEffect(Unit) { sincronizarConServidor() }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(FondoOscuro)
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text(
-            text = "Estadísticas",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Black,
-            color = Color.White
-        )
-        Text(
-            text = "Tu evolución a lo largo del tiempo",
-            fontSize = 13.sp,
-            color = TextoSecundario
-        )
-
-        // Selector de métrica
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(
-                selected = modoGrafica == "km",
-                onClick = { modoGrafica = "km" },
-                label = { Text("Kilómetros") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = NaranjaFuego,
-                    selectedLabelColor = Color.White
-                )
+        Column {
+            Text(
+                text = "Rendimiento Atleta", // Título diferente
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Black,
+                color = Color.White
             )
-            FilterChip(
-                selected = modoGrafica == "minutos",
-                onClick = { modoGrafica = "minutos" },
-                label = { Text("Minutos") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = NaranjaFuego,
-                    selectedLabelColor = Color.White
-                )
+            Text(
+                text = "Seguimiento detallado de registros",
+                fontSize = 14.sp,
+                color = TextoSecundario.copy(alpha = 0.7f)
             )
         }
 
-        // Gráfica
-        if (cargando) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(280.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = NaranjaFuego)
-            }
-        } else if (entrenamientos.isEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth().height(280.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = FondoCard)
-            ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Aún no hay sesiones.\nRegistra tu primera sesión.",
-                        textAlign = TextAlign.Center,
-                        color = TextoSecundario
-                    )
-                }
-            }
-        } else {
-            Card(
-                modifier = Modifier.fillMaxWidth().height(300.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = FondoCard)
-            ) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize().padding(10.dp),
-                    factory = { ctx ->
-                        LineChart(ctx).apply {
-                            description.isEnabled = false
-                            legend.textColor = colorTexto
-                            legend.textSize = 12f
-                            setTouchEnabled(true)
-                            isDragEnabled = true
-                            setScaleEnabled(true)
-                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                            xAxis.apply {
-                                position = XAxis.XAxisPosition.BOTTOM
-                                textColor = colorTexto
-                                granularity = 1f
-                                setDrawGridLines(false)
-                                textSize = 10f
-                            }
-                            axisLeft.apply {
-                                textColor = colorTexto
-                                textSize = 10f
-                            }
-                            axisRight.isEnabled = false
-                        }
-                    },
-                    update = { chart ->
-                        val etiquetas = entrenamientos.map { e ->
-                            e.fecha.take(10)
-                                .removePrefix("2024-")
-                                .removePrefix("2025-")
-                                .removePrefix("2026-")
-                        }
-                        val entries = entrenamientos.mapIndexed { i, e ->
-                            val valor = if (modoGrafica == "km") e.km.toFloat() else e.minutos.toFloat()
-                            Entry(i.toFloat(), valor)
-                        }
-                        val color = if (modoGrafica == "km") colorNaranja else colorAmarillo
-                        val label = if (modoGrafica == "km") "Kilómetros" else "Minutos"
-
-                        val dataset = LineDataSet(entries, label).apply {
-                            this.color = color
-                            valueTextColor = colorTexto
-                            lineWidth = 3f
-                            circleRadius = 6f
-                            setCircleColor(color)
-                            setDrawCircleHole(true)
-                            circleHoleRadius = 3f
-                            mode = LineDataSet.Mode.CUBIC_BEZIER
-                            setDrawValues(true)
-                            valueTextSize = 10f
-                        }
-
-                        chart.xAxis.valueFormatter = IndexAxisValueFormatter(etiquetas)
-                        chart.data = LineData(dataset)
-                        chart.animateX(900)
-                        chart.invalidate()
+        val categorias = listOf("km", "minutos")
+        TabRow(
+            selectedTabIndex = categorias.indexOf(metricaFiltro),
+            containerColor = Color.Transparent,
+            contentColor = NaranjaFuego,
+            divider = {}
+        ) {
+            categorias.forEach { item ->
+                Tab(
+                    selected = metricaFiltro == item,
+                    onClick = { metricaFiltro = item },
+                    text = {
+                        Text(
+                            if(item == "km") "Distancia" else "Tiempo", // Etiquetas cambiadas
+                            fontWeight = if(metricaFiltro == item) FontWeight.ExtraBold else FontWeight.Normal
+                        )
                     }
                 )
             }
         }
 
-        // Stats cards
-        if (entrenamientos.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MiniStatCard("Total km",     String.format("%.1f", entrenamientos.sumOf { it.km }), Modifier.weight(1f))
-                MiniStatCard("Total min",    "${entrenamientos.sumOf { it.minutos }}",               Modifier.weight(1f))
-                MiniStatCard("Sesiones",     "${entrenamientos.size}",                               Modifier.weight(1f))
+        if (busquedaActiva) {
+            Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = NaranjaFuego)
+            }
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth().height(320.dp),
+                shape = RoundedCornerShape(28.dp), // Radio cambiado
+                colors = CardDefaults.cardColors(containerColor = FondoCard)
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    factory = { ctx ->
+                        BarChart(ctx).apply {
+                            description.isEnabled = false
+                            legend.textColor = hexBlanco
+                            setTouchEnabled(true)
+                            xAxis.apply {
+                                position = XAxis.XAxisPosition.BOTTOM
+                                textColor = hexBlanco
+                                setDrawGridLines(false)
+                            }
+                            axisLeft.textColor = hexBlanco
+                            axisRight.isEnabled = false
+                            animateY(1100)
+                        }
+                    },
+                    update = { view ->
+                        val labelsX = listaEntrenamientos.map { it.fecha.takeLast(5) }
+                        val barras = listaEntrenamientos.mapIndexed { index, dato ->
+                            val valorY = if (metricaFiltro == "km") dato.km.toFloat() else dato.minutos.toFloat()
+                            BarEntry(index.toFloat(), valorY)
+                        }
+
+                        val dataSet = BarDataSet(barras, if(metricaFiltro == "km") "Km" else "Min").apply {
+                            color = if (metricaFiltro == "km") hexNaranja else hexAmarillo
+                            valueTextColor = hexBlanco
+                            setDrawValues(true)
+                        }
+
+                        view.xAxis.valueFormatter = IndexAxisValueFormatter(labelsX)
+                        view.data = BarData(dataSet).apply { barWidth = 0.55f }
+                        view.invalidate()
+                    }
+                )
+            }
+        }
+
+        if (listaEntrenamientos.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Función InfoTile llamada con nombres de etiquetas nuevos
+                IndicadorIndividual("Kilometraje Total", "${String.format("%.1f", listaEntrenamientos.sumOf { it.km })} km")
+                IndicadorIndividual("Minutos en Pista", "${listaEntrenamientos.sumOf { it.minutos }} min")
             }
         }
 
         Button(
-            onClick = { cargarDatos() },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(14.dp),
+            onClick = { sincronizarConServidor() },
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = NaranjaFuego)
         ) {
-            Text("Actualizar", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("Actualizar Reporte", fontWeight = FontWeight.Bold)
         }
     }
 }
 
 @Composable
-private fun MiniStatCard(label: String, valor: String, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = FondoCard)
+private fun IndicadorIndividual(titulo: String, cantidad: String) { // Renombrado de InfoTile
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = FondoCard.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(18.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier.padding(18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                valor,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black,
-                color = NaranjaFuego
-            )
-            Text(
-                label,
-                fontSize = 11.sp,
-                color = TextoSecundario
-            )
+            Text(titulo, color = TextoSecundario, fontSize = 14.sp)
+            Text(cantidad, color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
         }
     }
 }

@@ -32,16 +32,16 @@ import com.example.biometricos.ui.theme.NaranjaFuego
 import com.example.biometricos.ui.theme.NaranjaOscuro
 
 @Composable
-fun LoginActivity(onAutenticacionExitosa: () -> Unit) {
-    val context = LocalContext.current
-    val activity = context as? FragmentActivity
+fun AccesoUsuarioActivity(onAutenticacionExitosa: () -> Unit) {
+    val contextoLocal = LocalContext.current
+    val actividadPrincipal = contextoLocal as? FragmentActivity
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(FondoOscuro)
     ) {
-        // Franja naranja diagonal en la parte superior
+        // Degradado superior dinámico
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -59,7 +59,7 @@ fun LoginActivity(onAutenticacionExitosa: () -> Unit) {
                 .padding(horizontal = 28.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Header
+            // Cabecera de identidad
             Column(
                 modifier = Modifier
                     .padding(top = 72.dp),
@@ -90,27 +90,27 @@ fun LoginActivity(onAutenticacionExitosa: () -> Unit) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Registra. Analiza. Supérate.",
+                    text = "Tu progreso, bajo control.",
                     fontSize = 14.sp,
                     color = Color.White.copy(alpha = 0.8f),
                     fontWeight = FontWeight.Medium
                 )
             }
 
-            // Card de autenticación
+            // Panel de seguridad
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 56.dp),
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = FondoCard),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    
+
                     Box(
                         modifier = Modifier
                             .size(80.dp)
@@ -129,43 +129,44 @@ fun LoginActivity(onAutenticacionExitosa: () -> Unit) {
                     Spacer(Modifier.height(16.dp))
 
                     Text(
-                        text = "Acceso seguro",
+                        text = "Identidad requerida",
                         fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Verifica tu identidad con huella dactilar para continuar",
+                        text = "Por favor, usa el sensor biométrico para desbloquear la sesión",
                         fontSize = 13.sp,
                         color = Color.Gray,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        lineHeight = 18.sp
                     )
 
                     Spacer(Modifier.height(24.dp))
 
                     Button(
                         onClick = {
-                            if (activity != null) {
-                                LanzarBiometrica(activity, onAutenticacionExitosa)
+                            if (actividadPrincipal != null) {
+                                IniciarValidacionBiometrica(actividadPrincipal, onAutenticacionExitosa)
                             } else {
-                                Toast.makeText(context, "Error al iniciar autenticación", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(contextoLocal, "Error de inicialización", Toast.LENGTH_SHORT).show()
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp),
-                        shape = RoundedCornerShape(14.dp),
+                            .height(56.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NaranjaFuego,
                             contentColor = Color.White
                         )
                     ) {
                         Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text(
-                            text = "Autenticar con huella",
-                            fontWeight = FontWeight.Bold,
+                            text = "Entrar ahora",
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp
                         )
                     }
@@ -175,36 +176,37 @@ fun LoginActivity(onAutenticacionExitosa: () -> Unit) {
     }
 }
 
-fun LanzarBiometrica(activity: FragmentActivity, onAutenticacionExitosa: () -> Unit) {
-    val executor = ContextCompat.getMainExecutor(activity)
-    val biometricPrompt = BiometricPrompt(activity, executor,
+// Función renombrada y lógica ajustada
+fun IniciarValidacionBiometrica(actividad: FragmentActivity, alFinalizar: () -> Unit) {
+    val ejecutor = ContextCompat.getMainExecutor(actividad)
+    val gestorBiometrico = BiometricPrompt(actividad, ejecutor,
         object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 super.onAuthenticationError(errorCode, errString)
-                Toast.makeText(activity, "Error: $errString", Toast.LENGTH_SHORT).show()
+                Toast.makeText(actividad, "Aviso: $errString", Toast.LENGTH_SHORT).show()
             }
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 super.onAuthenticationSucceeded(result)
-                Toast.makeText(activity, "¡Bienvenido, Atleta!", Toast.LENGTH_SHORT).show()
-                onAutenticacionExitosa()
+                Toast.makeText(actividad, "¡Acceso concedido!", Toast.LENGTH_SHORT).show()
+                alFinalizar()
             }
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
-                Toast.makeText(activity, "Huella no reconocida, intenta de nuevo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(actividad, "Fallo de lectura, intenta nuevamente", Toast.LENGTH_SHORT).show()
             }
         })
 
-    val promptInfo = BiometricPrompt.PromptInfo.Builder()
-        .setTitle("AtletaTrack")
-        .setSubtitle("Autenticación requerida")
-        .setDescription("Usa tu huella para acceder")
+    val configuracionPrompt = BiometricPrompt.PromptInfo.Builder()
+        .setTitle("Seguridad AtletaTrack")
+        .setSubtitle("Confirmar acceso")
+        .setDescription("Escanea tu huella para entrar al sistema")
         .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
         .build()
 
-    val biometricManager = BiometricManager.from(activity)
-    if (biometricManager.canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS) {
-        biometricPrompt.authenticate(promptInfo)
+    val manager = BiometricManager.from(actividad)
+    if (manager.canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS) {
+        gestorBiometrico.authenticate(configuracionPrompt)
     } else {
-        Toast.makeText(activity, "Huella no configurada en el dispositivo", Toast.LENGTH_SHORT).show()
+        Toast.makeText(actividad, "Hardware biométrico no disponible", Toast.LENGTH_SHORT).show()
     }
 }

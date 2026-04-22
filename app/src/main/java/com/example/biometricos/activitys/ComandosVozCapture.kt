@@ -45,268 +45,233 @@ import com.example.biometricos.ui.theme.TextoSecundario
 import kotlinx.coroutines.launch
 
 @Composable
-fun VoiceEntryActivity(onEntradaGuardada: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+fun ComandosVozCapture(onRegistroFinalizado: () -> Unit) { // Renombrado callback
+    val entorno = LocalContext.current
+    val hilosApp = rememberCoroutineScope()
 
-    var grabando by remember { mutableStateOf(false) }
-    var textoTranscrito by remember { mutableStateOf("") }
-    var textoParciable by remember { mutableStateOf("") }
-    var kmTexto by remember { mutableStateOf("") }
-    var minutosTexto by remember { mutableStateOf("") }
-    var mostrarConfirmacion by remember { mutableStateOf(false) }
-    var guardando by remember { mutableStateOf(false) }
+    // Nombres de variables modificados
+    var escuchandoVoz by remember { mutableStateOf(false) }
+    var fraseCapturada by remember { mutableStateOf("") }
+    var avanceDictado by remember { mutableStateOf("") }
+    var valorDistancia by remember { mutableStateOf("") }
+    var valorTiempo by remember { mutableStateOf("") }
+    var panelConfirmacion by remember { mutableStateOf(false) }
+    var enviandoDatos by remember { mutableStateOf(false) }
 
-    val speechRecognizer = remember { SpeechRecognizer.createSpeechRecognizer(context) }
+    val reconocedorVoz = remember { SpeechRecognizer.createSpeechRecognizer(entorno) }
 
-    val pulsoScale by animateFloatAsState(
-        targetValue = if (grabando) 1.12f else 1f,
-        animationSpec = tween(500),
-        label = "pulso"
+    val escalaEfecto by animateFloatAsState(
+        targetValue = if (escuchandoVoz) 1.15f else 1f,
+        animationSpec = tween(400),
+        label = "escala_mic"
     )
 
     DisposableEffect(Unit) {
-        onDispose { speechRecognizer.destroy() }
+        onDispose { reconocedorVoz.destroy() }
     }
 
-    fun iniciarGrabacion() {
-        textoTranscrito = ""
-        textoParciable = ""
-        grabando = true
+    fun comenzarEscucha() {
+        fraseCapturada = ""
+        avanceDictado = ""
+        escuchandoVoz = true
 
-        speechRecognizer.setRecognitionListener(object : RecognitionListener {
+        reconocedorVoz.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(p: Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(v: Float) {}
             override fun onBufferReceived(b: ByteArray?) {}
-            override fun onEndOfSpeech() { grabando = false }
+            override fun onEndOfSpeech() { escuchandoVoz = false }
             override fun onPartialResults(r: Bundle?) {
-                textoParciable = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                avanceDictado = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
             }
             override fun onResults(r: Bundle?) {
-                textoTranscrito = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
-                grabando = false
-                if (textoTranscrito.isNotBlank()) {
-                    val metricas = MetricaExtractor.extraer(textoTranscrito)
-                    kmTexto = if (metricas.km > 0) metricas.km.toString() else ""
-                    minutosTexto = if (metricas.minutos > 0) metricas.minutos.toString() else ""
-                    mostrarConfirmacion = true
+                fraseCapturada = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                escuchandoVoz = false
+                if (fraseCapturada.isNotBlank()) {
+                    val extraccion = MetricaExtractor.extraer(fraseCapturada)
+                    valorDistancia = if (extraccion.km > 0) extraccion.km.toString() else ""
+                    valorTiempo = if (extraccion.minutos > 0) extraccion.minutos.toString() else ""
+                    panelConfirmacion = true
                 }
             }
             override fun onError(error: Int) {
-                grabando = false
-                val msg = when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH -> "No se detectó voz, intenta de nuevo"
-                    SpeechRecognizer.ERROR_NETWORK  -> "Error de red en reconocimiento de voz"
-                    else -> "Error al grabar ($error)"
+                escuchandoVoz = false
+                val errorMsg = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH -> "No entendí, ¿puedes repetir?"
+                    SpeechRecognizer.ERROR_NETWORK  -> "Error de conexión"
+                    else -> "Reintenta el dictado"
                 }
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                Toast.makeText(entorno, errorMsg, Toast.LENGTH_SHORT).show()
             }
             override fun onEvent(t: Int, p: Bundle?) {}
         })
 
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        val configIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-MX")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
-        speechRecognizer.startListening(intent)
+        reconocedorVoz.startListening(configIntent)
     }
 
-    fun detenerGrabacion() {
-        speechRecognizer.stopListening()
-        grabando = false
+    fun pararEscucha() {
+        reconocedorVoz.stopListening()
+        escuchandoVoz = false
     }
 
-    fun hayConexion(): Boolean {
-        val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val net = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(net) ?: return false
+    fun validarInternet(): Boolean {
+        val manager = entorno.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val net = manager.activeNetwork ?: return false
+        val caps = manager.getNetworkCapabilities(net) ?: return false
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    fun guardarEntrenamiento() {
-        if (!hayConexion()) {
-            Toast.makeText(context, "Sin conexión a internet.", Toast.LENGTH_LONG).show()
+    fun ejecutarGuardado() {
+        if (!validarInternet()) {
+            Toast.makeText(entorno, "Sin señal de red.", Toast.LENGTH_LONG).show()
             return
         }
-        val km = kmTexto.toDoubleOrNull() ?: 0.0
-        val min = minutosTexto.toIntOrNull() ?: 0
-        if (textoTranscrito.isBlank() || (km == 0.0 && min == 0)) {
-            Toast.makeText(context, "Completa km o minutos antes de guardar", Toast.LENGTH_SHORT).show()
+        val numKm = valorDistancia.toDoubleOrNull() ?: 0.0
+        val numMin = valorTiempo.toIntOrNull() ?: 0
+
+        if (fraseCapturada.isBlank() || (numKm == 0.0 && numMin == 0)) {
+            Toast.makeText(entorno, "Datos incompletos", Toast.LENGTH_SHORT).show()
             return
         }
-        guardando = true
-        scope.launch {
+
+        enviandoDatos = true
+        hilosApp.launch {
             try {
-                val resp = RetrofitClient.api.guardarEntrenamiento(
-                    EntrenamientoRequest(texto = textoTranscrito, km = km, minutos = min)
+                val apiResponse = RetrofitClient.api.guardarEntrenamiento(
+                    EntrenamientoRequest(texto = fraseCapturada, km = numKm, minutos = numMin)
                 )
-                if (resp.isSuccessful) {
-                    Toast.makeText(context, "✅ Sesión guardada", Toast.LENGTH_SHORT).show()
-                    mostrarConfirmacion = false
-                    textoTranscrito = ""
-                    onEntradaGuardada()
-                } else {
-                    Toast.makeText(context, "Error del servidor: ${resp.code()}", Toast.LENGTH_SHORT).show()
+                if (apiResponse.isSuccessful) {
+                    Toast.makeText(entorno, "Métrica almacenada", Toast.LENGTH_SHORT).show()
+                    panelConfirmacion = false
+                    fraseCapturada = ""
+                    onRegistroFinalizado()
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Error de conexión: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(entorno, "Error: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
-                guardando = false
+                enviandoDatos = false
             }
         }
     }
 
-    // ── UI ────────────────────────────────────────────────────────────────────
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(FondoOscuro)
-            .padding(20.dp),
+            .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)
     ) {
-
-        // Título de sección
         Text(
-            text = "Nueva Sesión",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Black,
+            text = "Registro por Voz", // Título cambiado
+            fontSize = 28.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = Color.White
         )
         Text(
-            text = "Dicta tu entrenamiento con voz",
-            fontSize = 13.sp,
-            color = TextoSecundario
+            text = "Habla para registrar tu actividad",
+            fontSize = 14.sp,
+            color = TextoSecundario,
+            textAlign = TextAlign.Center
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
-        // Botón micrófono grande
+        // Botón circular modificado
         Box(
             modifier = Modifier
-                .size(160.dp)
-                .scale(pulsoScale)
-                .clip(RoundedCornerShape(32.dp))
+                .size(150.dp)
+                .scale(escalaEfecto)
+                .clip(RoundedCornerShape(75.dp)) // Ahora es un círculo perfecto
                 .background(
-                    if (grabando)
-                        Brush.radialGradient(listOf(Color(0xFFFF5252), Color(0xFFB71C1C)))
+                    if (escuchandoVoz)
+                        Brush.verticalGradient(listOf(Color(0xFFFF4B2B), Color(0xFFFF416C)))
                     else
-                        Brush.radialGradient(listOf(NaranjaFuego, NaranjaOscuro))
+                        Brush.verticalGradient(listOf(NaranjaFuego, NaranjaOscuro))
                 ),
             contentAlignment = Alignment.Center
         ) {
             IconButton(
-                onClick = { if (grabando) detenerGrabacion() else iniciarGrabacion() },
+                onClick = { if (escuchandoVoz) pararEscucha() else comenzarEscucha() },
                 modifier = Modifier.fillMaxSize()
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = if (grabando) Icons.Default.MicOff else Icons.Default.Mic,
-                        contentDescription = "Micrófono",
-                        tint = Color.White,
-                        modifier = Modifier.size(56.dp)
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = if (grabando) "Detener" else "Dictar",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
-                }
+                Icon(
+                    imageVector = if (escuchandoVoz) Icons.Default.MicOff else Icons.Default.Mic,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(60.dp)
+                )
             }
         }
 
-        // Texto parcial
-        if (grabando || textoParciable.isNotBlank()) {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = FondoSurface),
+        if (escuchandoVoz || avanceDictado.isNotBlank()) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = FondoSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = if (grabando && textoParciable.isNotBlank()) textoParciable else "🎙 Escuchando…",
-                    modifier = Modifier.padding(16.dp),
+                    text = if (escuchandoVoz && avanceDictado.isNotBlank()) avanceDictado else "Procesando audio...",
+                    modifier = Modifier.padding(20.dp),
                     color = AcentoAmarillo,
-                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
             }
         }
 
-        // Card de confirmación
-        if (mostrarConfirmacion) {
+        if (panelConfirmacion) {
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = FondoCard),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text(
-                        text = "Confirma tu sesión",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = NaranjaFuego
-                    )
-                    Text(
-                        text = textoTranscrito,
-                        fontSize = 13.sp,
-                        color = TextoSecundario
-                    )
+                    Text("Verificar Información", fontWeight = FontWeight.Black, color = NaranjaFuego)
 
                     OutlinedTextField(
-                        value = kmTexto,
-                        onValueChange = { kmTexto = it },
-                        label = { Text("Kilómetros") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
+                        value = valorDistancia,
+                        onValueChange = { valorDistancia = it },
+                        label = { Text("Kilómetros totales") },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NaranjaFuego,
-                            focusedLabelColor = NaranjaFuego,
-                            cursorColor = NaranjaFuego
-                        )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     )
                     OutlinedTextField(
-                        value = minutosTexto,
-                        onValueChange = { minutosTexto = it },
-                        label = { Text("Minutos") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
+                        value = valorTiempo,
+                        onValueChange = { valorTiempo = it },
+                        label = { Text("Minutos totales") },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NaranjaFuego,
-                            focusedLabelColor = NaranjaFuego,
-                            cursorColor = NaranjaFuego
-                        )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = { mostrarConfirmacion = false },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("Cancelar") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        TextButton(
+                            onClick = { panelConfirmacion = false },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Borrar") }
 
                         Button(
-                            onClick = { guardarEntrenamiento() },
-                            enabled = !guardando,
+                            onClick = { ejecutarGuardado() },
+                            enabled = !enviandoDatos,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = NaranjaFuego)
                         ) {
-                            if (guardando) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                            if (enviandoDatos) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp // Opcional: para que no se vea muy grueso
+                                )
                             } else {
-                                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Guardar", fontWeight = FontWeight.Bold)
+                                Text(text = "Confirmar")
                             }
                         }
                     }
