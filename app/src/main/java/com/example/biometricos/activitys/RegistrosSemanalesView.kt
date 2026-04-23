@@ -28,11 +28,11 @@ fun RegistrosSemanalesView(recargar: Int = 0) {
     val contextoLocal = LocalContext.current
     val hilosEjecucion = rememberCoroutineScope()
 
-    // Variables con nombres nuevos para mayor diferenciación
+
     var listaDeSesiones by remember { mutableStateOf<List<EntradaBitacora>>(emptyList()) }
     var estaProcesando by remember { mutableStateOf(false) }
 
-    // Función renombrada
+
     fun verificarConectividad(): Boolean {
         val servicioRed = contextoLocal.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val enlaceActivo = servicioRed.activeNetwork ?: return false
@@ -40,7 +40,7 @@ fun RegistrosSemanalesView(recargar: Int = 0) {
         return capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    // Función de carga renombrada y ajustada
+
     fun obtenerHistorial() {
         if (!verificarConectividad()) {
             Toast.makeText(contextoLocal, "Sin acceso a red", Toast.LENGTH_SHORT).show()

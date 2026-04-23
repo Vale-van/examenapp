@@ -176,7 +176,7 @@ fun AccesoUsuarioActivity(onAutenticacionExitosa: () -> Unit) {
     }
 }
 
-// Función renombrada y lógica ajustada
+
 fun IniciarValidacionBiometrica(actividad: FragmentActivity, alFinalizar: () -> Unit) {
     val ejecutor = ContextCompat.getMainExecutor(actividad)
     val gestorBiometrico = BiometricPrompt(actividad, ejecutor,

@@ -45,11 +45,11 @@ import com.example.biometricos.ui.theme.TextoSecundario
 import kotlinx.coroutines.launch
 
 @Composable
-fun ComandosVozCapture(onRegistroFinalizado: () -> Unit) { // Renombrado callback
+fun ComandosVozCapture(onRegistroFinalizado: () -> Unit) { //
     val entorno = LocalContext.current
     val hilosApp = rememberCoroutineScope()
 
-    // Nombres de variables modificados
+
     var escuchandoVoz by remember { mutableStateOf(false) }
     var fraseCapturada by remember { mutableStateOf("") }
     var avanceDictado by remember { mutableStateOf("") }
@@ -182,7 +182,7 @@ fun ComandosVozCapture(onRegistroFinalizado: () -> Unit) { // Renombrado callbac
 
         Spacer(Modifier.height(10.dp))
 
-        // Botón circular modificado
+
         Box(
             modifier = Modifier
                 .size(150.dp)

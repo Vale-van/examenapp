@@ -25,7 +25,7 @@ import com.example.biometricos.ui.theme.NaranjaFuego
 import com.example.biometricos.ui.theme.TextoSecundario
 import kotlinx.coroutines.launch
 
-// Clase renombrada para diferenciar el código
+
 data class SeccionNavegacion(
     val titulo: String,
     val icono: ImageVector,
@@ -38,7 +38,7 @@ fun DashboardPrincipal() {
     val estadoDrawer = rememberDrawerState(initialValue = DrawerValue.Closed)
     val hilosEjecucion = rememberCoroutineScope()
 
-    // Variables con nombres nuevos
+
     var indiceSeccion by remember { mutableStateOf(0) }
     var triggerActualizacion by remember { mutableStateOf(0) }
 
@@ -167,7 +167,7 @@ fun DashboardPrincipal() {
                     .fillMaxSize()
                     .padding(recubrimiento)
             ) {
-                // AQUÍ ESTÁN LOS CAMBIOS CLAVE DE LOS NOMBRES NUEVOS
+
                 when (indiceSeccion) {
                     0 -> RegistrosSemanalesView(recargar = triggerActualizacion)
                     1 -> ComandosVozCapture(onRegistroFinalizado = {

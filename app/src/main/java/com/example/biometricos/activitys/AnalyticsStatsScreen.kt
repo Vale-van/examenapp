@@ -37,7 +37,7 @@ fun AnalyticsStatsScreen() {
     val contexto = LocalContext.current
     val cicloCorrutina = rememberCoroutineScope()
 
-    // Nombres de variables cambiados
+
     var listaEntrenamientos by remember { mutableStateOf<List<EntrenamientoResponse>>(emptyList()) }
     var busquedaActiva by remember { mutableStateOf(false) }
     var metricaFiltro by remember { mutableStateOf("km") }
@@ -46,7 +46,7 @@ fun AnalyticsStatsScreen() {
     val hexAmarillo = AcentoAmarillo.toArgb()
     val hexBlanco = Color.White.toArgb()
 
-    // Función interna renombrada
+
     fun checarEstadoRed(): Boolean {
         val servicio = contexto.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val linkActivo = servicio.activeNetwork ?: return false
@@ -54,7 +54,7 @@ fun AnalyticsStatsScreen() {
         return specs.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    // Función interna renombrada
+
     fun sincronizarConServidor() {
         if (!checarEstadoRed()) {
             Toast.makeText(contexto, "Sin acceso a internet", Toast.LENGTH_SHORT).show()
